@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vemaybay - Đặt vé máy bay trực tuyến</title>
+<link rel="stylesheet" href="css/common.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Lớp phủ làm mờ nền khi đổi tab trong thẻ tìm chuyến (Mua vé / Quản lý đặt chỗ / ...) -->
+<div class="tab-dim" id="tabDim"></div>
+
+<!-- ===== SIDEBAR ===== -->
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+    <span>Vemaybay</span>
+  </div>
+
+  <button class="collapse-btn" id="collapseBtn" title="Thu gọn / mở rộng menu" onclick="toggleSidebar()">‹</button>
+  <nav class="side-nav">
+    <button title="Mua vé" class="side-item active" data-page="searchPage">
+      <svg viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a1.5 1.5 0 0 0 0 3V15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a1.5 1.5 0 0 0 0-3z"/><path d="M14 7v10" stroke-dasharray="2 2"/></svg><span class="lbl">Mua vé</span></button>
+    <button title="Vé đã đặt" class="side-item" data-page="myBookingsPage">
+      <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="lbl">Vé đã đặt</span></button>
+    <button title="Tài khoản" class="side-item" data-page="accountPage">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">Tài khoản</span></button>
+    <button title="Trang quản trị" class="side-item hidden" id="adminLink" onclick="location.href='admin.html'">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="lbl">Trang quản trị</span></button>
+  </nav>
+
+  <div class="side-bottom">
+    <div class="side-title">VEMAYBAY</div>
+    <div id="sideGuest">
+      <button class="side-btn gold" style="width:100%;margin-bottom:10px" onclick="openAuth('login')">Đăng nhập</button>
+      <button class="side-btn" style="width:100%" onclick="openAuth('register')">Đăng ký</button>
+    </div>
+    <div id="sideUser" class="hidden">
+      <div class="side-user"><b id="sideUserName"></b><small id="sideUserEmail"></small></div>
+      <button class="side-btn ghost" style="width:100%;margin-top:10px" onclick="logout()">Đăng xuất</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ===== NỘI DUNG ===== -->
+<div class="content">
+
+  <div class="topbar">
+    <button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+    <span class="chip" id="topChip" style="cursor:pointer" onclick="topChipClick()">Xin chào, khách</span>
+  </div>
+
+  <!-- Hero: banner toàn màn hình, nội dung lấy từ banners.js -->
+  <section class="hero" id="hero">
+    <div class="hero-slides" id="heroSlides"></div>
+    <div class="hero-nums" id="heroNums"></div>
+  </section>
+
+  <div class="page-wrap">
+
+    <!-- Thẻ tìm chuyến -->
+    <div class="search-card">
+      <div class="search-tabs">
+        <button class="search-tab active" data-stab="buy">Mua vé</button>
+        <button class="search-tab" data-stab="manage">Quản lý đặt chỗ</button>
+        <button class="search-tab" data-stab="checkin">Làm thủ tục</button>
+        <button class="search-tab" data-stab="status">Trạng thái chuyến bay</button>
+        <button class="search-tab" data-stab="schedule">Tra cứu lịch bay</button>
+      </div>
+
+      <div class="search-body">
+
+        <!-- Mua vé -->
+        <div class="spanel" id="sp-buy">
+          <span class="trip-pill">Một chiều</span>
+          <div class="search-grid g5">
+            <div class="field">
+              <label for="searchFrom"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 14l3-6 4 3 6-5"/></svg>Từ</label>
+              <div class="field-box"><select class="ap" id="searchFrom" data-ph="Chọn điểm đi"></select></div>
+              <div class="city-chip"></div>
+            </div>
+            <button class="swap-btn" title="Đổi chiều" onclick="swapAirports('searchFrom','searchTo')">⇄</button>
+            <div class="field">
+              <label for="searchTo"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 10l12 2 3-3"/></svg>Đến</label>
+              <div class="field-box"><select class="ap" id="searchTo" data-ph="Chọn điểm đến"></select></div>
+              <div class="city-chip"></div>
+            </div>
+            <div class="field">
+              <label for="searchDate"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Ngày bay</label>
+              <div class="field-box"><input type="date" id="searchDate"></div>
+              <div class="city-chip"></div>
+            </div>
+            <button class="search-go" onclick="searchFlights()">Tìm chuyến bay</button>
+          </div>
+        </div>
+
+        <!-- Quản lý đặt chỗ -->
+        <div class="spanel hidden" id="sp-manage">
+          <div class="search-grid g3">
+            <div class="field">
+            <label for="mgCode"><svg viewBox="0 0 24 24"><path d="M7 3v9a3 3 0 0 0 3 3h6l2 6M10 15v6"/></svg>Mã đặt chỗ</label>
+            <div class="field-box"><input type="text" id="mgCode" placeholder="Nhập mã đặt chỗ" class="big caps"></div>
+            <div class="city-chip"></div>
+          </div>
+            <div class="field">
+            <label for="mgName"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Hành khách</label>
+            <div class="field-box"><input type="text" id="mgName" placeholder="Nhập tên" class="big"></div>
+            <div class="city-chip"></div>
+          </div>
+            <button class="search-go" onclick="manageBooking()">Tìm kiếm</button>
+          </div>
+          <p class="panel-note">Nhập mã đặt chỗ và họ của một hành khách trong đơn. Không cần đăng nhập. Muốn xem tất cả vé của mình, vào mục <a href="#" onclick="showPage('myBookingsPage');return false">Vé đã đặt</a>.</p>
+        </div>
+
+        <!-- Làm thủ tục -->
+        <div class="spanel hidden" id="sp-checkin">
+          <div class="radio-row"><label><input type="radio" checked> Mã đặt chỗ (PNR)</label></div>
+          <div class="search-grid g3">
+            <div class="field">
+            <label for="ciCode"><svg viewBox="0 0 24 24"><path d="M7 3v9a3 3 0 0 0 3 3h6l2 6M10 15v6"/></svg>Mã đặt chỗ (PNR)</label>
+            <div class="field-box"><input type="text" id="ciCode" placeholder="Nhập mã đặt chỗ" class="big caps"></div>
+            <div class="city-chip"></div>
+          </div>
+            <div class="field">
+            <label for="ciName"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Hành khách</label>
+            <div class="field-box"><input type="text" id="ciName" placeholder="Nhập tên" class="big"></div>
+            <div class="city-chip"></div>
+          </div>
+            <button class="search-go" onclick="doCheckIn()">Làm thủ tục</button>
+          </div>
+          <p class="panel-note">Quý khách có thể làm thủ tục trực tuyến từ <b>24 giờ đến 01 giờ</b> trước chuyến bay (đơn phải ở trạng thái đã xác nhận).</p>
+        </div>
+
+        <!-- Trạng thái chuyến bay -->
+        <div class="spanel hidden" id="sp-status">
+          <div class="radio-row">
+            <label><input type="radio" name="stMode" value="code" checked onchange="setStatusMode()"> Số hiệu chuyến bay</label>
+            <label><input type="radio" name="stMode" value="route" onchange="setStatusMode()"> Đường bay</label>
+          </div>
+          <div class="search-grid g4" id="stGridCode">
+            <div class="field">
+            <label for="stCode"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>Số hiệu chuyến bay</label>
+            <div class="field-box"><input type="text" id="stCode" placeholder="VN1234" class="big caps" maxlength="10"></div>
+            <div class="city-chip"></div>
+          </div>
+            <div class="field">
+              <label for="stDate"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Ngày bay</label>
+              <div class="field-box"><input type="date" id="stDate"></div>
+              <div class="city-chip"></div>
+            </div>
+            <span></span>
+            <button class="search-go" onclick="checkFlightStatus()">Tìm chuyến bay</button>
+          </div>
+          <div class="search-grid g4 hidden" id="stGridRoute">
+            <div class="field">
+            <label for="stFrom"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 14l3-6 4 3 6-5"/></svg>Từ</label>
+            <div class="field-box"><select class="ap" id="stFrom" data-ph="Chọn điểm đi"></select></div>
+            <div class="city-chip"></div>
+          </div>
+            <div class="field">
+            <label for="stTo"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 10l12 2 3-3"/></svg>Đến</label>
+            <div class="field-box"><select class="ap" id="stTo" data-ph="Chọn điểm đến"></select></div>
+            <div class="city-chip"></div>
+          </div>
+            <div class="field">
+              <label for="stDate2"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Ngày bay</label>
+              <div class="field-box"><input type="date" id="stDate2"></div>
+              <div class="city-chip"></div>
+            </div>
+            <button class="search-go" onclick="checkFlightStatus()">Tìm chuyến bay</button>
+          </div>
+        </div>
+
+        <!-- Tra cứu lịch bay -->
+        <div class="spanel hidden" id="sp-schedule">
+          <div class="search-grid g4s">
+            <div class="field">
+            <label for="schFrom"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 14l3-6 4 3 6-5"/></svg>Từ</label>
+            <div class="field-box"><select class="ap" id="schFrom" data-ph="Chọn điểm đi"></select></div>
+            <div class="city-chip"></div>
+          </div>
+            <button class="swap-btn" title="Đổi chiều" onclick="swapAirports('schFrom','schTo')">⇄</button>
+            <div class="field">
+            <label for="schTo"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 10l12 2 3-3"/></svg>Đến</label>
+            <div class="field-box"><select class="ap" id="schTo" data-ph="Chọn điểm đến"></select></div>
+            <div class="city-chip"></div>
+          </div>
+            <button class="search-go" onclick="lookupSchedule()">Tra cứu</button>
+          </div>
+          <p class="panel-note">Hiển thị các chuyến sắp khởi hành trên đường bay đã chọn.</p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Trang: Mua vé -->
+    <div id="searchPage" class="page">
+      <section class="card">
+        <h2 id="resultTitle">Chuyến bay</h2>
+        <div class="sub" id="flightSub">Nhập mã sân bay 3 chữ (VD: HAN, SGN, DAD, PQC) và ngày bay.</div>
+        <div id="flightList"></div>
+      </section>
+    </div>
+
+    <!-- Trang: Vé đã đặt -->
+    <div id="myBookingsPage" class="page hidden">
+      <section class="card">
+        <h2>Vé đã đặt</h2>
+        <div class="sub">Bấm vào một vé để xem chi tiết hoặc thanh toán.</div>
+        <div id="myBookingsList"></div>
+      </section>
+    </div>
+
+    <!-- Trang: Tài khoản -->
+    <div id="accountPage" class="page hidden">
+      <section class="card">
+        <h2>Thông tin tài khoản</h2>
+        <div id="accountInfo"></div>
+      </section>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== MODAL ĐĂNG NHẬP / ĐĂNG KÝ ===== -->
+<div id="authModal" class="modal hidden">
+  <div class="modal-content" style="width:440px">
+    <button class="modal-close" onclick="closeModalById('authModal')">&times;</button>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin" onclick="switchAuth('login')">Đăng nhập</button>
+      <button class="auth-tab" id="tabRegister" onclick="switchAuth('register')">Đăng ký</button>
+    </div>
+
+    <form id="loginForm" class="form-stack" onsubmit="event.preventDefault(); login()">
+      <input type="email" id="loginEmail" placeholder="Email" autocomplete="username" required>
+      <input type="password" id="loginPassword" placeholder="Mật khẩu" autocomplete="current-password" required>
+      <button class="btn block" type="submit">Đăng nhập</button>
+    </form>
+
+    <form id="registerForm" class="form-stack hidden" onsubmit="event.preventDefault(); register()">
+      <input type="text" id="regFullName" placeholder="Họ và tên" required>
+      <input type="email" id="regEmail" placeholder="Email" autocomplete="username" required>
+      <input type="password" id="regPassword" placeholder="Mật khẩu" autocomplete="new-password" required>
+      <input type="password" id="regPassword2" placeholder="Nhập lại mật khẩu" autocomplete="new-password" required>
+      <input type="tel" id="regPhone" placeholder="Số điện thoại (0912345678 hoặc +84912345678)" maxlength="12" required>
+      <button class="btn block" type="submit">Tạo tài khoản</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===== MODAL ĐẶT VÉ ===== -->
+<div id="bookingModal" class="modal hidden">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModalById('bookingModal')">&times;</button>
+    <h2>Đặt vé</h2>
+    <div id="bookingFlightInfo" class="modal-flight-info"></div>
+    <div id="passengerForms"></div>
+    <button class="btn outline block" onclick="addPassengerForm()" style="margin-bottom:6px">+ Thêm hành khách</button>
+    <div class="booking-total"><span>Tạm tính</span><b id="bookingTotal">0đ</b></div>
+    <button class="btn gold block" id="submitBookingBtn" onclick="submitBooking()">Xác nhận đặt vé</button>
+  </div>
+</div>
+
+<!-- ===== MODAL VÉ ===== -->
+<div id="ticketModal" class="modal hidden">
+  <div class="modal-content" style="width:520px;padding:0">
+    <button class="modal-close" style="color:#fff;z-index:2" onclick="closeModalById('ticketModal')">&times;</button>
+    <div id="ticketContainer"></div>
+  </div>
+</div>
+
+<!-- ===== MODAL THANH TOÁN ===== -->
+<div id="paymentModal" class="modal hidden">
+  <div class="modal-content" style="width:460px">
+    <button class="modal-close" onclick="closeModalById('paymentModal')">&times;</button>
+    <h2>Chọn phương thức thanh toán</h2>
+    <div id="paymentMethodSelect" class="pay-options">
+      <button class="btn green" onclick="selectPayment('CASH')">💵 Tiền mặt (thanh toán tại quầy)</button>
+      <button class="btn" onclick="selectPayment('BANK_TRANSFER')">🏦 Chuyển khoản ngân hàng</button>
+    </div>
+    <div id="qrPaymentSection" class="qr-box hidden">
+      <p>Quét mã QR để chuyển khoản:</p>
+      <img id="qrCodeImg" src="" alt="QR Code">
+      <p id="qrAmount" style="font-weight:700"></p>
+      <div class="bank-info">
+        <div><span>Ngân hàng</span><b>Techcombank</b></div>
+        <div><span>Chủ tài khoản</span><b>Nguyễn Tuấn Phong</b></div>
+        <div><span>Số tài khoản</span><b>19074749653013</b></div>
+        <div><span>Nội dung chuyển khoản</span><b id="qrNote"></b></div>
+      </div>
+      <button class="btn green" onclick="confirmMarkPaid()">✅ Tôi đã chuyển khoản</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/banners.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

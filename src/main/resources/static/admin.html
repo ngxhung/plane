@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vemaybay - Quản trị</title>
+<link rel="stylesheet" href="css/common.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+    <div><span>Vemaybay</span><small>Quản trị</small></div>
+  </div>
+
+  <button class="collapse-btn" id="collapseBtn" title="Thu gọn / mở rộng menu" onclick="toggleSidebar()">‹</button>
+  <nav class="side-nav">
+    <button title="Tổng quan" class="side-item active" data-tab="dashboard">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Tổng quan</span></button>
+    <button title="Đơn đặt vé" class="side-item" data-tab="bookings">
+      <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="lbl">Đơn đặt vé</span><span class="count-pill hidden" id="awaitPill">0</span>
+    </button>
+    <button title="Chuyến bay" class="side-item" data-tab="flights">
+      <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span class="lbl">Chuyến bay</span></button>
+    <button title="Banner" class="side-item" data-tab="banners">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M3 13l4-4 4 4 3-3 7 6M8 20h8"/></svg><span class="lbl">Banner</span></button>
+    <button title="Tài khoản" class="side-item" data-tab="users">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"/></svg><span class="lbl">Tài khoản</span></button>
+  </nav>
+
+  <div class="side-bottom">
+    <div class="side-user"><b id="adminName"></b><small id="adminEmail"></small></div>
+    <button class="side-btn ghost" onclick="location.href='index.html'">Xem trang khách</button>
+    <button class="side-btn" onclick="logout()">Đăng xuất</button>
+  </div>
+</aside>
+
+<main class="content">
+  <header class="top">
+    <button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+    <h1 id="pageTitle">Tổng quan</h1>
+    <button class="btn outline sm" onclick="refreshCurrent()">⟳ Làm mới</button>
+    <button class="btn outline red sm" onclick="logout()">Đăng xuất</button>
+  </header>
+
+  <!-- ===== Tổng quan ===== -->
+  <section id="tab-dashboard" class="tab">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Doanh thu 14 ngày gần nhất</h3>
+        <div class="muted">Tính theo ngày đặt, chỉ các đơn đã xác nhận.</div>
+        <div id="revChart" class="chart"></div>
+      </div>
+      <div class="panel">
+        <h3>Tuyến bay doanh thu cao</h3>
+        <div class="muted">Top 5 tuyến.</div>
+        <div id="topRoutes"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Đơn đang chờ duyệt</h3>
+      <div class="muted">Khách đã chọn thanh toán và đang chờ bạn xác nhận.</div>
+      <div id="dashPending"></div>
+    </div>
+  </section>
+
+  <!-- ===== Đơn đặt vé ===== -->
+  <section id="tab-bookings" class="tab hidden">
+    <div class="toolbar">
+      <div class="filters" id="bookingFilters">
+        <button class="filter active" data-status="">Tất cả</button>
+        <button class="filter" data-status="AWAITING_CONFIRMATION">Chờ duyệt</button>
+        <button class="filter" data-status="PENDING">Đang giữ chỗ</button>
+        <button class="filter" data-status="CONFIRMED">Đã xác nhận</button>
+        <button class="filter" data-status="CANCELLED">Đã hủy</button>
+      </div>
+      <input class="search" id="bookingSearch" type="search" placeholder="Tìm mã đặt chỗ, email, chuyến bay...">
+    </div>
+    <div class="panel flush"><div class="table-wrap" id="bookingTable"></div></div>
+  </section>
+
+  <!-- ===== Chuyến bay ===== -->
+  <section id="tab-flights" class="tab hidden">
+    <div class="toolbar">
+      <input class="search" id="flightSearch" type="search" placeholder="Tìm mã chuyến, hãng, sân bay...">
+      <button class="btn gold" onclick="openFlightModal()">+ Thêm chuyến bay</button>
+    </div>
+    <div class="panel flush"><div class="table-wrap" id="flightTable"></div></div>
+  </section>
+
+  <!-- ===== Banner trang chủ ===== -->
+  <section id="tab-banners" class="tab hidden">
+    <div class="toolbar">
+      <div class="muted">Banner hiển thị ở đầu trang khách. Bấm ▲ ▼ để đổi thứ tự, nhớ bấm “Lưu banner” sau khi chỉnh.</div>
+      <div class="filters">
+        <button class="btn outline" onclick="addBanner()">+ Thêm banner</button>
+        <button class="btn gold" id="bannerSaveBtn" onclick="saveBanners()">Lưu banner</button>
+      </div>
+    </div>
+    <div id="bannerList"></div>
+  </section>
+
+  <!-- ===== Tài khoản ===== -->
+  <section id="tab-users" class="tab hidden">
+    <div class="toolbar">
+      <input class="search" id="userSearch" type="search" placeholder="Tìm tên, email, số điện thoại...">
+    </div>
+    <div class="panel flush"><div class="table-wrap" id="userTable"></div></div>
+  </section>
+</main>
+
+<!-- ===== Modal thêm / sửa chuyến bay ===== -->
+<div id="flightModal" class="modal hidden">
+  <div class="modal-content wide">
+    <button class="modal-close" onclick="closeModalById('flightModal')">&times;</button>
+    <h2 id="flightModalTitle">Thêm chuyến bay</h2>
+    <form id="flightForm" class="fgrid" onsubmit="event.preventDefault(); saveFlight()">
+      <label>Mã chuyến bay<input id="fCode" placeholder="VN123" maxlength="10" required></label>
+      <label>Hãng bay<input id="fAirline" placeholder="Vietnam Airlines" required></label>
+      <label>Sân bay đi (3 chữ)<input id="fFrom" placeholder="HAN" maxlength="3" required></label>
+      <label>Sân bay đến (3 chữ)<input id="fTo" placeholder="SGN" maxlength="3" required></label>
+      <label>Giờ khởi hành<input id="fDep" type="datetime-local" required></label>
+      <label>Giờ đến<input id="fArr" type="datetime-local" required></label>
+      <label>Giá Economy (đ)<input id="fPriceE" type="number" min="1" step="1000" required></label>
+      <label>Giá Business (đ)<input id="fPriceB" type="number" min="0" step="1000" placeholder="0 = không bán"></label>
+      <label>Số ghế Economy<input id="fSeatsE" type="number" min="0" required></label>
+      <label>Số ghế Business<input id="fSeatsB" type="number" min="0" value="0"></label>
+      <label class="full">Trạng thái
+        <select id="fStatus">
+          <option value="SCHEDULED">Đúng lịch (đang bán vé)</option>
+          <option value="DELAYED">Hoãn (vẫn bán vé)</option>
+          <option value="CANCELLED">Đã hủy (ngừng bán)</option>
+          <option value="DEPARTED">Đã cất cánh</option>
+          <option value="ARRIVED">Đã hạ cánh</option>
+        </select>
+      </label>
+      <div class="full hint" id="flightHint"></div>
+      <div class="full actions">
+        <button type="button" class="btn outline" onclick="closeModalById('flightModal')">Hủy</button>
+        <button type="submit" class="btn gold" id="flightSaveBtn">Lưu</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== Modal chi tiết đơn ===== -->
+<div id="bookingModal" class="modal hidden">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModalById('bookingModal')">&times;</button>
+    <div id="bookingDetail"></div>
+  </div>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/banners.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>
