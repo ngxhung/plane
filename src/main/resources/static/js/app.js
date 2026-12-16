@@ -36,6 +36,7 @@ window.addEventListener('popstate', () => showPage(pageFromHash(), false));
 
 // Mở trang kết quả tìm chuyến
 function showResults(title) {
+  trip = null;
   showPage('resultsPage');
   $('resultTitle').textContent = title;
   $('flightSub').textContent = '';
@@ -288,6 +289,36 @@ function showSearchTab(tab) {
   showPage('searchPage');
 }
 
+let isRoundTrip = false;
+let trip = null;            // đang tìm khứ hồi: { from, to, returnDate, out }
+let selectedReturn = null;
+
+function setTripType(round) {
+  isRoundTrip = round;
+  $('returnField').classList.toggle('hidden', !round);
+  $('returnField').parentElement.classList.toggle('round', round);
+  $('tripOne').setAttribute('aria-pressed', !round);
+  $('tripRound').setAttribute('aria-pressed', round);
+}
+
+async function pickOutbound(idx) {
+  const t = trip;
+  t.out = currentFlights[idx];
+  $('flightList').innerHTML = '<div class="empty">Đang tìm chuyến về...</div>';
+  try {
+    const list = await api('/flights/search', {
+      method: 'POST', auth: false,
+      body: { departureAirport: t.to, arrivalAirport: t.from, departureDate: t.returnDate }
+    });
+    if (trip !== t) return;
+    currentFlights = list.filter(f => new Date(f.departureTime) > new Date(t.out.arrivalTime));
+    $('flightSub').textContent = `Chiều về ${t.to} → ${t.from}, ${fmtDate(t.returnDate)} (đã chọn chiều đi ${t.out.flightCode})`;
+    renderFlights(currentFlights);
+  } catch (e) {
+    $('flightList').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
 async function searchFlights() {
   const from = $('searchFrom').value.trim().toUpperCase();
   const to = $('searchTo').value.trim().toUpperCase();
@@ -302,7 +333,14 @@ async function searchFlights() {
     return;
   }
 
+  const returnDate = $('returnDate').value;
+  if (isRoundTrip && (!returnDate || returnDate < date)) {
+    toast('Vui lòng chọn ngày về, không sớm hơn ngày đi', 'error');
+    return;
+  }
+
   showResults('Chuyến bay');
+  trip = isRoundTrip ? { from, to, returnDate, out: null } : null;
   $('flightList').innerHTML = '<div class="empty">Đang tìm chuyến bay...</div>';
   try {
     currentFlights = await api('/flights/search', {
@@ -336,7 +374,7 @@ function renderFlights(flights, showStatus) {
       </div>
       <div class="flight-side">
         <div class="flight-price"><small>Từ</small>${money(f.priceEconomy)}</div>
-        ${canBook(f) ? `<button class="btn gold" onclick="openBookingModal(${idx})">Đặt vé</button>` : '<span class="muted" style="font-size:.85rem">Không còn bán</span>'}
+        ${canBook(f) ? `<button class="btn gold" onclick="${trip && !trip.out ? 'pickOutbound' : 'openBookingModal'}(${idx})">${!trip ? 'Đặt vé' : trip.out ? 'Chọn chiều về' : 'Chọn chiều đi'}</button>` : '<span class="muted" style="font-size:.85rem">Không còn bán</span>'}
       </div>
     </div>
   `).join('');
@@ -349,12 +387,18 @@ function openBookingModal(idx) {
     openAuth('login');
     return;
   }
-  selectedFlight = currentFlights[idx];
+  selectedReturn = trip && trip.out ? currentFlights[idx] : null;
+  selectedFlight = selectedReturn ? trip.out : currentFlights[idx];
   const f = selectedFlight;
   $('bookingFlightInfo').innerHTML = `
     <b>${esc(f.flightCode)}</b> · ${esc(f.airline)}<br>
     ${esc(f.departureAirport)} → ${esc(f.arrivalAirport)} · ${fmtDateTime(f.departureTime)}<br>
     <small>Economy ${money(f.priceEconomy)}${f.priceBusiness ? ' · Business ' + money(f.priceBusiness) : ''}</small>`;
+
+  const r = selectedReturn;
+  if (r) $('bookingFlightInfo').innerHTML += `<br><b>Chiều về ${esc(r.flightCode)}</b> · ${esc(r.airline)}<br>
+    ${esc(r.departureAirport)} → ${esc(r.arrivalAirport)} · ${fmtDateTime(r.departureTime)}<br>
+    <small>Economy ${money(r.priceEconomy)}${r.priceBusiness ? ' · Business ' + money(r.priceBusiness) : ''}</small>`;
 
   passengerCount = 0;
   $('passengerForms').innerHTML = '';
@@ -364,7 +408,8 @@ function openBookingModal(idx) {
 
 function addPassengerForm() {
   const idx = ++passengerCount;
-  const hasBiz = selectedFlight && selectedFlight.availableSeatsBusiness > 0 && selectedFlight.priceBusiness > 0;
+  const hasBiz = selectedFlight && selectedFlight.availableSeatsBusiness > 0 && selectedFlight.priceBusiness > 0
+    && (!selectedReturn || (selectedReturn.availableSeatsBusiness > 0 && selectedReturn.priceBusiness > 0));
   const div = document.createElement('div');
   div.className = 'passenger-form';
   div.innerHTML = `
@@ -389,7 +434,9 @@ function updateBookingTotal() {
   if (!selectedFlight) return;
   let total = 0;
   document.querySelectorAll('.passenger-form .p-class').forEach(s => {
-    total += s.value === 'BUSINESS' ? selectedFlight.priceBusiness : selectedFlight.priceEconomy;
+    for (const f of [selectedFlight, selectedReturn]) {
+      if (f) total += s.value === 'BUSINESS' ? f.priceBusiness : f.priceEconomy;
+    }
   });
   $('bookingTotal').textContent = money(total);
 }
@@ -416,7 +463,7 @@ async function submitBooking() {
   try {
     const booking = await api('/bookings', {
       method: 'POST',
-      body: { flightId: selectedFlight.id, passengers }
+      body: { flightId: selectedFlight.id, returnFlightId: selectedReturn?.id, passengers }
     });
     closeModalById('bookingModal');
     renderTicket(booking);
@@ -441,6 +488,8 @@ function renderTicket(b, publicView = false) {
     </div>`).join('');
 
   let note = '';
+  const tripNote = b.relatedCode
+    ? `<div class="ticket-expire info">Vé khứ hồi, chiều còn lại: ${esc(b.relatedCode)}. Tổng hai chiều ${money(b.tripTotal)}. Thanh toán và hủy áp dụng cho cả hai.</div>` : '';
   if (b.status === 'PENDING' && b.expiresAt) {
     note = `<div class="ticket-expire">⏰ Giữ chỗ đến ${fmtDateTime(b.expiresAt)} — vui lòng thanh toán trước thời hạn</div>`;
   } else if (b.status === 'AWAITING_CONFIRMATION') {
@@ -459,6 +508,8 @@ function renderTicket(b, publicView = false) {
       ${cancelBtn}
     </div>`
     : cancelBtn ? `<div class="ticket-actions">${cancelBtn}</div>` : '';
+
+  note += tripNote;
 
   $('ticketContainer').innerHTML = `
     <div class="ticket">
@@ -651,10 +702,10 @@ async function selectPayment(method) {
       $('qrPaymentSection').classList.remove('hidden');
             const BANK = { bin: 'TCB', account: '19074749653013', name: 'NGUYEN TUAN PHONG' };
       $('qrCodeImg').src = `https://img.vietqr.io/image/${BANK.bin}-${BANK.account}-qr_only.png`
-        + `?amount=${Math.round(data.totalPrice)}`
+        + `?amount=${Math.round(data.tripTotal)}`
         + `&addInfo=${encodeURIComponent(data.bookingCode)}`
         + `&accountName=${encodeURIComponent(BANK.name)}`;
-      $('qrAmount').textContent = 'Số tiền: ' + money(data.totalPrice);
+      $('qrAmount').textContent = 'Số tiền: ' + money(data.tripTotal);
       $('qrNote').textContent = data.bookingCode;
     }
   } catch (e) {

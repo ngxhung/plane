@@ -26,6 +26,9 @@ public class Booking {
     @Column(name = "booking_code", nullable = false, unique = true, length = 12)
     private String bookingCode; // VD: BK2026A1B2C3, dùng để tra cứu vé
 
+    @Column(name = "trip_code", length = 12)
+    private String tripCode; // hai đơn khứ hồi dùng chung mã này
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;

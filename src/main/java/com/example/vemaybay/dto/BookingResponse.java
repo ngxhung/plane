@@ -11,6 +11,8 @@ import java.util.List;
 public class BookingResponse {
     private Long id;
     private String bookingCode;
+    private String relatedCode; // mã đơn của chiều còn lại
+    private Double tripTotal;   // tổng tiền cả hai chiều
     private String flightCode;
     private String departureAirport;
     private String arrivalAirport;

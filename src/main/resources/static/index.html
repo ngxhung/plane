@@ -74,7 +74,8 @@
 
         <!-- Mua vé -->
         <div class="spanel" id="sp-buy">
-          <span class="trip-pill">Một chiều</span>
+          <button type="button" class="trip-pill" id="tripOne" aria-pressed="true" onclick="setTripType(false)">Một chiều</button>
+          <button type="button" class="trip-pill" id="tripRound" aria-pressed="false" onclick="setTripType(true)">Khứ hồi</button>
           <div class="search-grid g5">
             <div class="field">
               <label for="searchFrom"><svg viewBox="0 0 24 24"><path d="M3 18h18M5 14l3-6 4 3 6-5"/></svg>Từ</label>
@@ -90,6 +91,11 @@
             <div class="field">
               <label for="searchDate"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Ngày bay</label>
               <div class="field-box"><input type="date" id="searchDate"></div>
+              <div class="city-chip"></div>
+            </div>
+            <div class="field hidden" id="returnField">
+              <label for="returnDate">Ngày về</label>
+              <div class="field-box"><input type="date" id="returnDate"></div>
               <div class="city-chip"></div>
             </div>
             <button class="search-go" onclick="searchFlights()">Tìm chuyến bay</button>

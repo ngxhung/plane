@@ -16,6 +16,8 @@ public class BookingRequest {
     @NotNull(message = "Thiếu chuyến bay cần đặt")
     private Long flightId;
 
+    private Long returnFlightId; // null = một chiều
+
     @NotEmpty(message = "Cần ít nhất 1 hành khách")
     @Size(max = 9, message = "Mỗi lần đặt tối đa 9 hành khách")
     @Valid

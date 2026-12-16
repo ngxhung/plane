@@ -14,6 +14,13 @@ import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
     Optional<Booking> findByBookingCode(String bookingCode);
+    List<Booking> findByTripCode(String tripCode);
+
+    /** Mã đơn này và đơn cùng chuyến khứ hồi, theo thứ tự id để khóa không bị deadlock. */
+    @Query("SELECT b.bookingCode FROM Booking b WHERE b.bookingCode = :code OR b.tripCode = "
+            + "(SELECT x.tripCode FROM Booking x WHERE x.bookingCode = :code) ORDER BY b.id")
+    List<String> findTripCodes(@Param("code") String code);
+
     List<Booking> findByUserId(Long userId);
     List<Booking> findByStatus(BookingStatus status);
     List<Booking> findByStatusAndExpiresAtBefore(BookingStatus status, LocalDateTime time);
