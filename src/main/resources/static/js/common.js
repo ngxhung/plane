@@ -153,3 +153,85 @@ function toggleSidebar() {
 try {
   if (localStorage.getItem('sideCollapsed') === '1') document.body.classList.add('side-collapsed');
 } catch (e) { /* bỏ qua */ }
+
+// ===== Ô chọn ngày hiển thị dd/mm/yyyy =====
+// <input type="date"> của trình duyệt hiện ngày theo ngôn ngữ của máy (có thể là mm/dd/yyyy).
+// Ô date gốc vẫn giữ giá trị ISO yyyy-mm-dd (ẩn đi, code cũ đọc/ghi .value như bình thường);
+// phía trước thêm ô chữ dd/mm/yyyy tự chèn dấu "/" và một nút mở lịch.
+function enhanceDateInput(native) {
+  const wrap = native.parentElement;
+  wrap.classList.add('date-wrap');
+  native.classList.add('date-native');
+  native.tabIndex = -1;
+
+  const text = document.createElement('input');
+  text.type = 'text';
+  text.className = 'date-text';
+  text.inputMode = 'numeric';
+  text.placeholder = 'dd/mm/yyyy';
+  text.maxLength = 10;
+  text.autocomplete = 'off';
+  if (native.id) {
+    text.id = native.id + 'Text';
+    const label = document.querySelector('label[for="' + native.id + '"]');
+    if (label) label.htmlFor = text.id;
+  }
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'date-btn';
+  btn.title = 'Chọn ngày';
+  btn.setAttribute('aria-label', 'Chọn ngày');
+  btn.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+  btn.addEventListener('click', () => {
+    try { native.showPicker(); } catch (e) { native.focus(); native.click(); }
+  });
+
+  wrap.insertBefore(text, native);
+  wrap.appendChild(btn);
+
+  const valueProp = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const toText = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '';
+
+  // Code khác gán native.value = 'yyyy-mm-dd' thì ô chữ tự cập nhật theo
+  Object.defineProperty(native, 'value', {
+    configurable: true,
+    get() { return valueProp.get.call(this); },
+    set(v) {
+      valueProp.set.call(this, v);
+      text.value = toText(this.value);
+      text.classList.remove('invalid');
+    }
+  });
+  // Chọn từ lịch thì ô chữ hiện lại theo dd/mm/yyyy
+  native.addEventListener('change', () => {
+    text.value = toText(valueProp.get.call(native));
+    text.classList.remove('invalid');
+  });
+
+  text.addEventListener('input', () => {
+    const d = text.value.replace(/\D/g, '').slice(0, 8);
+    text.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4)
+               : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+
+    let iso = '';
+    if (d.length === 8) {
+      const dd = +d.slice(0, 2), mm = +d.slice(2, 4), yy = +d.slice(4);
+      const dt = new Date(yy, mm - 1, dd);
+      if (yy >= 1900 && dt.getFullYear() === yy && dt.getMonth() === mm - 1 && dt.getDate() === dd) {
+        iso = d.slice(4) + '-' + d.slice(2, 4) + '-' + d.slice(0, 2);
+        if (native.min && iso < native.min) iso = ''; // sớm hơn ngày tối thiểu (hôm nay)
+      }
+    }
+    text.classList.toggle('invalid', d.length === 8 && !iso);
+    if (iso !== valueProp.get.call(native)) {
+      valueProp.set.call(native, iso);
+      native.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+
+  // Enter trong ô chữ chạy cùng xử lý như Enter ở ô date gốc
+  text.addEventListener('keydown', e => {
+    if (e.key === 'Enter') native.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+}

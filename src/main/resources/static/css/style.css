@@ -335,3 +335,23 @@ button.btn, .btn {
 button.trip-pill { border: 0; font: inherit; font-weight: 600; cursor: pointer; margin-right: 8px; }
 button.trip-pill[aria-pressed="false"] { background: transparent; color: #5d7580; }
 @media (min-width: 1100px) { .search-grid.round { grid-template-columns: 1fr auto 1fr 1fr 1fr auto; } }
+
+/* ===== Thanh chọn ngày ở trang kết quả (bước 2 của tìm chuyến) ===== */
+.date-bar { display: flex; flex-wrap: wrap; gap: 18px; align-items: end; margin-bottom: 12px; }
+.date-bar .field { min-width: 190px; }
+.date-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+.date-chips:empty { display: none; }
+.date-chip { border: 1.5px solid var(--teal); background: #fff; color: var(--teal); padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: .88rem; cursor: pointer; transition: background .15s; }
+.date-chip:hover { background: #eaf6fa; }
+.date-chip.active { background: var(--teal); color: #fff; }
+
+/* ===== Ô ngày dd/mm/yyyy (ô chữ + nút lịch, ô date gốc ẩn bên dưới) ===== */
+.date-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
+.field input.date-text { flex: 1; min-width: 0; font-size: 1.35rem; font-weight: 600; text-transform: none; letter-spacing: 0; padding: 9px 0 4px; }
+.field input.date-text::placeholder { font-size: 1.1rem; font-weight: 500; letter-spacing: 0; color: #b9c9d0; }
+.field input.date-text.invalid { color: #dc2626; }
+.date-bar .field input.date-text { font-size: 1.2rem; }
+.date-btn { flex: none; width: 34px; height: 34px; border: none; border-radius: 10px; background: #eef4f7; cursor: pointer; display: grid; place-items: center; transition: background .15s; }
+.date-btn:hover { background: #d9eef6; }
+.date-btn svg { width: 20px; height: 20px; stroke: var(--teal); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.field input.date-native { position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }

@@ -295,8 +295,6 @@ let selectedReturn = null;
 
 function setTripType(round) {
   isRoundTrip = round;
-  $('returnField').classList.toggle('hidden', !round);
-  $('returnField').parentElement.classList.toggle('round', round);
   $('tripOne').setAttribute('aria-pressed', !round);
   $('tripRound').setAttribute('aria-pressed', round);
 }
@@ -319,13 +317,15 @@ async function pickOutbound(idx) {
   }
 }
 
-async function searchFlights() {
+// Bước 1: chỉ cần điểm đi + điểm đến. Bấm tìm sẽ mở trang kết quả để chọn ngày.
+let searchRoute = null; // { from, to }
+
+function searchFlights() {
   const from = $('searchFrom').value.trim().toUpperCase();
   const to = $('searchTo').value.trim().toUpperCase();
-  const date = $('searchDate').value;
 
-  if (!from || !to || !date) {
-    toast('Vui lòng chọn điểm đi, điểm đến và ngày bay', 'error');
+  if (!from || !to) {
+    toast('Vui lòng chọn điểm đi và điểm đến', 'error');
     return;
   }
   if (from === to) {
@@ -333,20 +333,80 @@ async function searchFlights() {
     return;
   }
 
-  const returnDate = $('returnDate').value;
+  searchRoute = { from, to };
+  showResults('Chuyến bay');
+  $('flightSub').textContent = `${from} → ${to} · Chọn ngày bay để xem vé`;
+
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $('flightDate').min = $('flightReturnDate').min = today;
+  $('flightDate').value = '';
+  $('flightReturnDate').value = '';
+  $('flightReturnField').classList.toggle('hidden', !isRoundTrip);
+  currentFlights = [];
+  $('flightList').innerHTML = '<div class="empty">Hãy chọn ngày bay để xem các chuyến bay.</div>';
+  loadDateChips();
+}
+
+// Gợi ý nhanh: các ngày đang có chuyến trên đường bay vừa chọn
+async function loadDateChips() {
+  const box = $('dateChips');
+  box.innerHTML = '';
+  const route = searchRoute;
+  try {
+    const list = await api(`/flights/schedule?from=${route.from}&to=${route.to}`, { auth: false });
+    if (searchRoute !== route) return;
+    const days = [...new Set(list.filter(f => f.status !== 'CANCELLED').map(f => f.departureTime.slice(0, 10)))].slice(0, 10);
+    if (!days.length) return;
+    box.innerHTML = '<span class="muted">Ngày có chuyến:</span>' + days.map(d =>
+      `<button type="button" class="date-chip" data-date="${d}" onclick="pickFlightDate('${d}')">${fmtDate(d)}</button>`).join('');
+    markActiveChip();
+  } catch (e) { /* gợi ý không bắt buộc, bỏ qua lỗi */ }
+}
+
+function markActiveChip() {
+  document.querySelectorAll('.date-chip').forEach(c =>
+    c.classList.toggle('active', c.dataset.date === $('flightDate').value));
+}
+
+function pickFlightDate(d) {
+  $('flightDate').value = d;
+  onFlightDateChange();
+}
+
+// Chọn xong ngày thì hiện vé luôn (khứ hồi thì cần đủ ngày đi + ngày về)
+function onFlightDateChange() {
+  const d = $('flightDate').value;
+  markActiveChip();
+  if (d) $('flightReturnDate').min = d;
+  if (!d || (isRoundTrip && !$('flightReturnDate').value)) return;
+  loadFlightsByDate();
+}
+
+// Bước 2: có đường bay + ngày thì mới tải danh sách vé
+async function loadFlightsByDate() {
+  if (!searchRoute) return;
+  const { from, to } = searchRoute;
+  const date = $('flightDate').value;
+  if (!date) {
+    toast('Vui lòng chọn ngày bay', 'error');
+    return;
+  }
+  const returnDate = $('flightReturnDate').value;
   if (isRoundTrip && (!returnDate || returnDate < date)) {
     toast('Vui lòng chọn ngày về, không sớm hơn ngày đi', 'error');
     return;
   }
 
-  showResults('Chuyến bay');
-  trip = isRoundTrip ? { from, to, returnDate, out: null } : null;
+  const t = trip = isRoundTrip ? { from, to, returnDate, out: null } : null;
+  const route = searchRoute;
   $('flightList').innerHTML = '<div class="empty">Đang tìm chuyến bay...</div>';
   try {
-    currentFlights = await api('/flights/search', {
+    const list = await api('/flights/search', {
       method: 'POST', auth: false,
       body: { departureAirport: from, arrivalAirport: to, departureDate: date }
     });
+    if (route !== searchRoute || t !== trip) return; // người dùng đã đổi ngày / đường bay trong lúc chờ
+    currentFlights = list;
     $('flightSub').textContent = `${from} → ${to} · ${fmtDate(date)} · ${currentFlights.length} chuyến`;
     renderFlights(currentFlights);
   } catch (e) {
@@ -468,7 +528,7 @@ async function submitBooking() {
     closeModalById('bookingModal');
     renderTicket(booking);
     openModal('ticketModal');
-    searchFlights(); // cập nhật số ghế còn lại
+    loadFlightsByDate(); // cập nhật số ghế còn lại
   } catch (e) {
     toast('Đặt vé thất bại: ' + e.message, 'error');
   } finally {
@@ -728,11 +788,10 @@ let heroTimer = null; // phải khai báo trước init()
 
 // ===== Khởi động =====
 (function init() {
+  document.querySelectorAll('input[type=date]').forEach(enhanceDateInput); // hiển thị dd/mm/yyyy
   const d = new Date();
   d.setDate(d.getDate() + 1);
   const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  $('searchDate').value = iso;
-  $('searchDate').min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   $('stDate').value = $('stDate2').value = iso;
   populateAirportSelects();
@@ -744,7 +803,8 @@ let heroTimer = null; // phải khai báo trước init()
   document.querySelector('.side-item[data-page=searchPage]').addEventListener('click', () => showSearchTab('buy'));
   // Nhấn Enter trong ô nhập của tab nào thì chạy tìm kiếm của tab đó
   const enter = (ids, fn) => ids.forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') fn(); }));
-  enter(['searchFrom', 'searchTo', 'searchDate'], searchFlights);
+  enter(['searchFrom', 'searchTo'], searchFlights);
+  enter(['flightDate', 'flightReturnDate'], loadFlightsByDate);
   enter(['mgCode', 'mgName'], manageBooking);
   enter(['ciCode', 'ciName'], doCheckIn);
   enter(['stCode', 'stDate', 'stFrom', 'stTo', 'stDate2'], checkFlightStatus);
