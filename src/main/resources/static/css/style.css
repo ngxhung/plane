@@ -79,6 +79,9 @@ button { font-family: inherit; }
 
 /* ===== Thẻ tìm chuyến ===== */
 .page-wrap { padding: 0 32px 48px; max-width: 1180px; margin: 0 auto; }
+.on-subpage .page-wrap { padding-top: 90px; }
+.on-subpage #resultsPage > .btn { margin-bottom: 16px; }
+.on-subpage .menu-toggle { background: var(--teal); }
 .search-card {
   position: relative; z-index: 3; margin-top: -330px; background: #fff; border-radius: 26px;
   box-shadow: 0 18px 50px rgba(7, 58, 79, .18); overflow: visible;

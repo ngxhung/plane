@@ -196,10 +196,14 @@
     </div>
 
     <!-- Trang: Mua vé -->
-    <div id="searchPage" class="page">
+    <div id="searchPage" class="page"></div>
+
+    <!-- Trang: Kết quả tìm chuyến (tách riêng khỏi trang chủ) -->
+    <div id="resultsPage" class="page hidden">
+      <button class="btn outline sm" onclick="backToSearch()">← Quay lại tìm chuyến</button>
       <section class="card">
         <h2 id="resultTitle">Chuyến bay</h2>
-        <div class="sub" id="flightSub">Nhập mã sân bay 3 chữ (VD: HAN, SGN, DAD, PQC) và ngày bay.</div>
+        <div class="sub" id="flightSub"></div>
         <div id="flightList"></div>
       </section>
     </div>

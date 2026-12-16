@@ -6,18 +6,41 @@ let passengerCount = 0;
 let currentBookingForPayment = null;
 
 // ===== Điều hướng giữa các trang =====
-function showPage(pageId) {
+// Mỗi trang con có địa chỉ riêng để nút Back và F5 hoạt động đúng
+const PAGE_HASH = { resultsPage: '#results', myBookingsPage: '#bookings', accountPage: '#account' };
+const pageFromHash = () => Object.keys(PAGE_HASH).find(k => PAGE_HASH[k] === location.hash) || 'searchPage';
+
+function showPage(pageId, addHistory = true) {
   document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
   $(pageId).classList.remove('hidden');
   document.querySelectorAll('[data-page]').forEach(b =>
     b.classList.toggle('active', b.dataset.page === pageId));
   $('sidebar').classList.remove('open');
 
+  // Chỉ trang chủ mới có banner và thẻ tìm chuyến
+  const sub = pageId !== 'searchPage';
+  $('hero').classList.toggle('hidden', sub);
+  document.querySelector('.search-card').classList.toggle('hidden', sub);
+  document.body.classList.toggle('on-subpage', sub);
+  if (sub) { releaseTabDim(); window.scrollTo(0, 0); }
+
+  const hash = PAGE_HASH[pageId] || '';
+  if (addHistory && location.hash !== hash) history.pushState(null, '', hash || location.pathname);
+
   if (pageId === 'accountPage') loadAccountInfo();
   if (pageId === 'myBookingsPage') loadMyBookings();
 }
 document.querySelectorAll('[data-page]').forEach(b =>
   b.addEventListener('click', () => showPage(b.dataset.page)));
+window.addEventListener('popstate', () => showPage(pageFromHash(), false));
+
+// Mở trang kết quả tìm chuyến
+function showResults(title) {
+  showPage('resultsPage');
+  $('resultTitle').textContent = title;
+  $('flightSub').textContent = '';
+}
+function backToSearch() { showPage('searchPage'); }
 
 function gateHtml(text) {
   return `<div class="gate"><p>${esc(text)}</p><button class="btn" onclick="openAuth('login')">Đăng nhập</button></div>`;
@@ -46,6 +69,7 @@ function onAuthSuccess(data) {
   }
   closeModalById('authModal');
   renderAuth();
+  showPage(pageFromHash(), false); // đăng nhập xong thì tải lại nội dung trang đang xem
   toast('Xin chào ' + (data.fullName || data.email), 'success');
 }
 
@@ -250,7 +274,6 @@ function swapAirports(fromId, toId) {
 }
 
 // ===== 5 tab trong thẻ tìm chuyến =====
-const TAB_TITLES = { buy: 'Chuyến bay', status: 'Trạng thái chuyến bay', schedule: 'Lịch bay' };
 
 // Mờ nền xung quanh thẻ tìm chuyến và giữ nguyên cho tới khi bấm ra ngoài / nhấn Esc
 function flashTabDim() {
@@ -263,18 +286,6 @@ function showSearchTab(tab) {
   document.querySelectorAll('.search-tab').forEach(b => b.classList.toggle('active', b.dataset.stab === tab));
   document.querySelectorAll('.spanel').forEach(p => p.classList.toggle('hidden', p.id !== 'sp-' + tab));
   showPage('searchPage');
-  // Kết quả của tab trước không còn phù hợp
-  $('resultTitle').textContent = TAB_TITLES[tab] || 'Chuyến bay';
-  $('flightList').innerHTML = '';
-  $('flightSub').textContent = {
-    buy: 'Nhập mã sân bay 3 chữ (VD: HAN, SGN, DAD, PQC) và ngày bay.',
-    manage: 'Nhập mã đặt chỗ và họ hành khách để xem hoặc thanh toán vé.',
-    checkin: 'Nhập mã đặt chỗ và họ hành khách để làm thủ tục.',
-    status: 'Tra cứu chuyến bay theo số hiệu hoặc đường bay.',
-    schedule: 'Chọn điểm đi và điểm đến để xem lịch bay.'
-  }[tab];
-  // Tab Quản lý / Làm thủ tục hiện kết quả trong cửa sổ vé nên không cần khung kết quả
-  $('searchPage').classList.toggle('hidden', tab === 'manage' || tab === 'checkin');
 }
 
 async function searchFlights() {
@@ -291,8 +302,7 @@ async function searchFlights() {
     return;
   }
 
-  showPage('searchPage');
-  $('resultTitle').textContent = 'Chuyến bay';
+  showResults('Chuyến bay');
   $('flightList').innerHTML = '<div class="empty">Đang tìm chuyến bay...</div>';
   try {
     currentFlights = await api('/flights/search', {
@@ -580,8 +590,7 @@ async function checkFlightStatus() {
   if (!date) { toast('Vui lòng chọn ngày bay', 'error'); return; }
   q.set('date', date);
 
-  showPage('searchPage');
-  $('resultTitle').textContent = 'Trạng thái chuyến bay';
+  showResults('Trạng thái chuyến bay');
   $('flightList').innerHTML = '<div class="empty">Đang tra cứu...</div>';
   try {
     const list = await api('/flights/status?' + q.toString(), { auth: false });
@@ -608,8 +617,7 @@ async function lookupSchedule() {
   if (!from || !to) { toast('Vui lòng chọn điểm đi và điểm đến', 'error'); return; }
   if (from === to) { toast('Điểm đi và điểm đến không được trùng nhau', 'error'); return; }
 
-  showPage('searchPage');
-  $('resultTitle').textContent = 'Lịch bay';
+  showResults('Lịch bay');
   $('flightList').innerHTML = '<div class="empty">Đang tra cứu...</div>';
   try {
     currentFlights = await api(`/flights/schedule?from=${from}&to=${to}`, { auth: false });
@@ -665,6 +673,8 @@ async function confirmMarkPaid() {
   }
 }
 
+let heroTimer = null; // phải khai báo trước init()
+
 // ===== Khởi động =====
 (function init() {
   const d = new Date();
@@ -692,6 +702,9 @@ async function confirmMarkPaid() {
   initHero();
   renderAuth();
   syncSession();
+  // Tải lại trang: giữ nguyên trang đang xem; kết quả tìm chuyến không còn dữ liệu nên về trang chủ
+  if (location.hash === '#results') history.replaceState(null, '', location.pathname);
+  else if (location.hash) showPage(pageFromHash(), false);
 })();
 
 // Vai trò lưu ở localStorage chỉ để ẩn/hiện menu; hỏi lại server để lấy vai trò thật và phát hiện token đã hết hạn
@@ -709,7 +722,6 @@ async function syncSession() {
 
 // ===== Banner trang chủ =====
 // Hiện ngay banner mặc định trong banners.js, sau đó lấy banner admin đã lưu (GET /api/banners) và vẽ lại nếu có
-let heroTimer = null;
 async function initHero() {
   renderHero(typeof BANNERS !== 'undefined' ? BANNERS : []);
   try {
